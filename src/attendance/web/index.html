@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chấm công thử</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f5;--card:#fff;--ink:#17211d;--dim:#5c6b64;--line:#d6deda;--main:#0b6b4f;--on:#fff;--ok:#e0f3ea;--okt:#0a5a41;--no:#fbe6e3;--not:#98281a;--wait:#fdf1d7;--waitt:#7a5200}
+@media(prefers-color-scheme:dark){:root{--bg:#111714;--card:#1a221e;--ink:#e6eeea;--dim:#9aaaa2;--line:#33403a;--main:#4cc79c;--on:#08251b;--ok:#143a2c;--okt:#8fe3c1;--no:#43201b;--not:#ffb3a7;--wait:#3b2f12;--waitt:#f3cf83}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.4rem;margin:0 0 14px}h2{font-size:1.05rem;margin:0 0 10px}
+nav{display:flex;gap:8px;margin-bottom:16px}
+nav button{flex:1;background:transparent;color:var(--dim);border:1px solid var(--line)}
+nav button[aria-selected=true]{background:var(--main);color:var(--on);border-color:var(--main)}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:.9rem;color:var(--dim);margin:10px 0 4px}
+input,select{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+input[type=checkbox]{width:20px;min-height:20px;margin:0;flex:none}
+label.check{display:flex;gap:10px;align-items:center;color:inherit}
+button,.pick{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;font:inherit;font-weight:600;border:1px solid var(--main);border-radius:8px;background:var(--main);color:var(--on);cursor:pointer;margin:0}
+.pick,button.plain{background:transparent;color:var(--main)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible,.pick:focus-within{outline:3px solid var(--main);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.wide{width:100%;margin-top:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.hint{font-size:.88rem;color:var(--dim);margin:6px 0 0}
+.preview,video{display:block;width:100%;max-height:360px;object-fit:contain;background:var(--bg);border-radius:8px;margin-top:12px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.thumbs figure{margin:0;width:76px;text-align:center;font-size:.8rem;color:var(--dim)}
+.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block}
+.thumbs button{min-height:32px;padding:0;width:100%;font-size:.8rem;border:0}
+.msg{border-radius:8px;padding:12px;margin-top:12px;overflow-wrap:anywhere}
+.msg strong{display:block}.ok{background:var(--ok);color:var(--okt)}.no{background:var(--no);color:var(--not)}.wait{background:var(--wait);color:var(--waitt)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:.85rem;color:var(--dim)}
+summary{cursor:pointer;margin-top:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<h1>Chấm công thử</h1>
+<nav role="tablist">
+  <button role="tab" id="tab-check" aria-controls="page-check" aria-selected="true">Chấm công</button>
+  <button role="tab" id="tab-admin" aria-controls="page-admin" aria-selected="false">Quản trị</button>
+</nav>
+
+<div id="page-check" role="tabpanel" aria-labelledby="tab-check">
+  <section class="card">
+    <h2>Nhân viên</h2>
+    <label for="who">Chấm công với tài khoản</label>
+    <select id="who"></select>
+    <div id="token-box"><label for="token">Token của nhân viên</label><input id="token" autocomplete="off"></div>
+    <p class="hint" id="who-hint">Chưa có nhân viên nào trên trình duyệt này. Tạo ở tab Quản trị, hoặc dán token vào đây.</p>
+  </section>
+  <section class="card">
+    <h2>Ảnh khuôn mặt</h2>
+    <p class="hint">Chụp thấy cả đầu và một phần nền. Ảnh cắt sát mặt dễ bị coi là giả mạo.</p>
+    <video id="video" playsinline muted hidden></video>
+    <img id="photo" class="preview" alt="Ảnh sẽ gửi" hidden>
+    <div class="row">
+      <button type="button" class="plain" id="cam" hidden>Bật webcam</button>
+      <button type="button" id="snap" hidden>Chụp</button>
+      <label class="pick">Chụp bằng điện thoại<input type="file" id="shot" accept="image/*" capture="user"></label>
+      <label class="pick">Chọn ảnh có sẵn<input type="file" id="file" accept="image/*"></label>
+    </div>
+    <details><summary>Vị trí GPS</summary>
+      <div class="grid">
+        <div><label for="lat">Vĩ độ</label><input id="lat" inputmode="decimal" value="21.0285"></div>
+        <div><label for="lon">Kinh độ</label><input id="lon" inputmode="decimal" value="105.8542"></div>
+        <div><label for="acc">Sai số (m)</label><input id="acc" inputmode="decimal" value="10"></div>
+      </div>
+      <button type="button" class="plain wide" id="gps" hidden>Lấy vị trí hiện tại</button>
+    </details>
+    <button type="button" class="wide" id="send">Chấm công</button>
+    <div id="check-msg" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2>Lịch sử hôm nay</h2>
+    <button type="button" class="plain" id="mine">Xem lịch sử</button>
+    <div id="mine-out" aria-live="polite"></div>
+  </section>
+</div>
+
+<div id="page-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+  <section class="card">
+    <h2>Khóa quản trị</h2>
+    <label for="key">ADMIN_API_KEY trong file .env</label>
+    <input id="key" type="password" autocomplete="off">
+    <p class="hint">Chỉ giữ đến khi đóng tab.</p>
+  </section>
+  <section class="card">
+    <h2>1. Tạo nhân viên</h2>
+    <form id="new">
+      <div class="grid">
+        <div><label for="code">Mã nhân viên</label><input id="code" required maxlength="50"></div>
+        <div><label for="name">Họ tên</label><input id="name" required maxlength="200"></div>
+      </div>
+      <button class="wide">Tạo nhân viên</button>
+    </form>
+    <div id="new-msg" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2>2. Đăng ký khuôn mặt</h2>
+    <label for="target">Nhân viên</label>
+    <select id="target"></select>
+    <p class="hint">Cần 3 đến 10 ảnh của cùng một người: mặt mộc, trang điểm, đeo kính, vài góc mặt.</p>
+    <div class="row">
+      <label class="pick">Chụp thêm ảnh<input type="file" id="add-shot" accept="image/*" capture="user"></label>
+      <label class="pick">Chọn nhiều ảnh<input type="file" id="add-file" accept="image/*" multiple></label>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <label class="check"><input type="checkbox" id="consent"> Nhân viên đồng ý xử lý dữ liệu khuôn mặt</label>
+    <button type="button" class="wide" id="enroll">Đăng ký khuôn mặt</button>
+    <button type="button" class="plain wide" id="forget">Xóa khuôn mặt đã đăng ký</button>
+    <div id="enroll-msg" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2>Chấm công hôm nay, tất cả nhân viên</h2>
+    <button type="button" class="plain" id="all">Xem danh sách</button>
+    <div id="all-out" aria-live="polite"></div>
+  </section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const MAX_SIDE = 1920;
+let staff = JSON.parse(localStorage.getItem('staff') || '[]');
+let photo = null, stream = null, faces = [];
+
+function show(box, kind, title, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + kind;
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  div.append(strong, text || '');
+  box.replaceChildren(div);
+}
+
+async function call(path, options = {}) {
+  let response;
+  try { response = await fetch(path, options); }
+  catch { throw Error('Không kết nối được tới server'); }
+  const body = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (response.ok) return body;
+  const detail = Array.isArray(body.detail)
+    ? body.detail.map(d => d.loc.at(-1) + ': ' + d.msg).join('; ') : body.detail;
+  const error = Error(detail || 'Lỗi server ' + response.status);
+  error.code = body.code || 'HTTP ' + response.status;
+  throw error;
+}
+const fail = (box, title, e) => show(box, 'no', title, e.message + (e.code ? ` (${e.code})` : ''));
+
+async function busy(button, box, text, work) {
+  button.disabled = true;
+  show(box, 'wait', text);
+  try { await work(); } finally { button.disabled = false; }
+}
+
+function adminHeaders() {
+  const key = $('key').value.trim();
+  if (!key) throw Error('Chưa nhập khóa quản trị');
+  return {'X-Admin-Key': key};
+}
+function employeeHeaders() {
+  const known = staff.find(s => String(s.id) === $('who').value);
+  const token = known ? known.token : $('token').value.trim();
+  if (!token) throw Error('Chưa chọn nhân viên hoặc dán token');
+  return {Authorization: 'Bearer ' + token};
+}
+
+function drawStaff(selected) {
+  localStorage.setItem('staff', JSON.stringify(staff));
+  const options = () => staff.map(s => new Option(`${s.code} - ${s.name}`, s.id));
+  $('who').replaceChildren(...options(), new Option('Dán token khác', ''));
+  $('target').replaceChildren(...options());
+  if (selected) $('who').value = $('target').value = selected;
+  whoChanged();
+}
+function whoChanged() {
+  $('token-box').hidden = $('who').value !== '';
+  $('who-hint').hidden = staff.length > 0;
+}
+
+// Large phone photos are scaled down so they stay under the 8 MB limit.
+async function prepare(file) {
+  const image = new Image();
+  image.src = URL.createObjectURL(file);
+  try { await image.decode(); } catch { throw Error('Trình duyệt không đọc được ảnh này'); }
+  finally { URL.revokeObjectURL(image.src); }
+  const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  if (scale === 1 && ['image/jpeg', 'image/png'].includes(file.type)) return file;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.naturalWidth * scale);
+  canvas.height = Math.round(image.naturalHeight * scale);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.95));
+}
+
+function setPhoto(blob) {
+  if (photo) URL.revokeObjectURL($('photo').src);
+  photo = blob;
+  $('photo').src = URL.createObjectURL(blob);
+  $('photo').hidden = false;
+  $('check-msg').replaceChildren();
+}
+for (const id of ['shot', 'file']) $(id).onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try { stopCamera(); setPhoto(await prepare(file)); }
+  catch (err) { fail($('check-msg'), 'Không dùng được ảnh', err); }
+};
+
+function stopCamera() {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('video').hidden = $('snap').hidden = true;
+}
+// Browsers only expose the live camera on HTTPS or localhost.
+$('cam').hidden = !navigator.mediaDevices?.getUserMedia;
+$('cam').onclick = async () => {
+  try {
+    stopCamera();
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: 1280}});
+    $('video').srcObject = stream;
+    await $('video').play();
+    $('video').hidden = $('snap').hidden = false;
+    $('photo').hidden = true;
+  } catch { show($('check-msg'), 'no', 'Không mở được webcam', 'Kiểm tra quyền camera của trình duyệt.'); }
+};
+$('snap').onclick = () => {
+  const video = $('video'), canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  canvas.toBlob(blob => { stopCamera(); setPhoto(blob); }, 'image/jpeg', 0.95);
+};
+
+$('gps').hidden = !(window.isSecureContext && navigator.geolocation);
+$('gps').onclick = () => navigator.geolocation.getCurrentPosition(p => {
+  $('lat').value = p.coords.latitude;
+  $('lon').value = p.coords.longitude;
+  $('acc').value = Math.round(p.coords.accuracy);
+}, () => show($('check-msg'), 'no', 'Không lấy được vị trí', 'Kiểm tra quyền vị trí của trình duyệt.'),
+{enableHighAccuracy: true});
+
+const clock = iso => new Date(iso).toLocaleTimeString('vi-VN');
+
+$('send').onclick = () => busy($('send'), $('check-msg'), 'Đang kiểm tra khuôn mặt...', async () => {
+  try {
+    const headers = employeeHeaders();
+    if (!photo) throw Error('Chưa có ảnh');
+    const form = new FormData();
+    form.append('photo', photo, 'photo.jpg');
+    form.append('latitude', $('lat').value);
+    form.append('longitude', $('lon').value);
+    form.append('accuracy_m', $('acc').value);
+    const r = await call('/me/attendance', {method: 'POST', headers, body: form});
+    if (r.duplicate) show($('check-msg'), 'wait', 'Khuôn mặt khớp, nhưng đã chấm trước đó',
+      `${r.employee_code} đã chấm lúc ${clock(r.occurred_at)}. Không ghi thêm lần mới.`);
+    else show($('check-msg'), 'ok', 'Chấm công thành công',
+      `${r.employee_code} lúc ${clock(r.occurred_at)}, điểm khớp ${r.score.toFixed(2)}`);
+  } catch (e) { fail($('check-msg'), 'Không chấm được công', e); }
+});
+
+$('new').onsubmit = event => {
+  event.preventDefault();
+  busy(event.submitter, $('new-msg'), 'Đang tạo...', async () => {
+    try {
+      const r = await call('/admin/employees', {method: 'POST',
+        headers: {...adminHeaders(), 'Content-Type': 'application/json'},
+        body: JSON.stringify({code: $('code').value.trim(), name: $('name').value.trim()})});
+      staff.push(r);
+      drawStaff(r.id);
+      $('new').reset();
+      show($('new-msg'), 'ok', `Đã tạo ${r.code}`,
+        `Trình duyệt này đã nhớ tài khoản. Để thử trên máy khác, chép token: ${r.token}`);
+    } catch (e) { fail($('new-msg'), 'Không tạo được nhân viên', e); }
+  });
+};
+
+function drawFaces() {
+  $('thumbs').replaceChildren(...faces.map((face, i) => {
+    const figure = document.createElement('figure'), image = new Image(), remove = document.createElement('button');
+    image.src = face.url;
+    image.alt = `Ảnh số ${i + 1}`;
+    remove.type = 'button';
+    remove.className = 'plain';
+    remove.textContent = 'Bỏ ảnh';
+    remove.onclick = () => { URL.revokeObjectURL(face.url); faces.splice(i, 1); drawFaces(); };
+    figure.append(image, `Số ${i + 1}`, remove);
+    return figure;
+  }));
+}
+for (const id of ['add-shot', 'add-file']) $(id).onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  try {
+    for (const file of files) {
+      const blob = await prepare(file);
+      faces.push({blob, url: URL.createObjectURL(blob)});
+    }
+  } catch (err) { fail($('enroll-msg'), 'Không dùng được ảnh', err); }
+  drawFaces();
+};
+function target() {
+  const person = staff.find(s => String(s.id) === $('target').value);
+  if (!person) throw Error('Chưa có nhân viên, hãy tạo ở bước 1');
+  return person;
+}
+$('enroll').onclick = () => busy($('enroll'), $('enroll-msg'), 'Đang xử lý ảnh, mất vài giây...', async () => {
+  try {
+    const person = target(), form = new FormData(), headers = adminHeaders();
+    if (faces.length < 3 || faces.length > 10) throw Error(`Cần 3 đến 10 ảnh, đang có ${faces.length}`);
+    faces.forEach((f, i) => form.append('photos', f.blob, `${i + 1}.jpg`));
+    form.append('consent', $('consent').checked);
+    const r = await call(`/admin/employees/${person.id}/faces`, {method: 'PUT', headers, body: form});
+    faces.forEach(f => URL.revokeObjectURL(f.url));
+    faces = [];
+    drawFaces();
+    $('consent').checked = false;
+    show($('enroll-msg'), 'ok', `Đã đăng ký ${r.photos} ảnh cho ${person.code}`, 'Chuyển sang tab Chấm công để thử.');
+  } catch (e) { fail($('enroll-msg'), 'Chưa đăng ký được', e); }
+});
+$('forget').onclick = () => {
+  let person;
+  try { person = target(); } catch (e) { return fail($('enroll-msg'), 'Chưa xóa được', e); }
+  if (!confirm(`Xóa khuôn mặt đã đăng ký của ${person.code}?`)) return;
+  busy($('forget'), $('enroll-msg'), 'Đang xóa...', async () => {
+    try {
+      await call(`/admin/employees/${person.id}/faces`, {method: 'DELETE', headers: adminHeaders()});
+      show($('enroll-msg'), 'ok', `Đã xóa khuôn mặt của ${person.code}`);
+    } catch (e) { fail($('enroll-msg'), 'Chưa xóa được', e); }
+  });
+};
+
+async function list(button, box, path, headers) {
+  await busy(button, box, 'Đang tải...', async () => {
+    try {
+      const start = new Date(), end = new Date();
+      start.setHours(0, 0, 0, 0);
+      end.setHours(24, 0, 0, 0);
+      const query = new URLSearchParams({start: start.toISOString(), end: end.toISOString()});
+      const rows = await call(`${path}?${query}`, {headers: headers()});
+      if (!rows.length) return show(box, 'wait', 'Hôm nay chưa có lần chấm nào');
+      const table = document.createElement('table'), head = table.createTHead().insertRow();
+      for (const text of ['Giờ', 'Mã nhân viên', 'Điểm khớp']) {
+        const th = document.createElement('th');
+        th.textContent = text;
+        head.append(th);
+      }
+      const body = table.createTBody();
+      for (const r of rows.reverse()) {
+        const row = body.insertRow();
+        for (const text of [clock(r.occurred_at), r.employee_code, r.score.toFixed(2)]) row.insertCell().textContent = text;
+      }
+      const wrap = document.createElement('div');
+      wrap.className = 'scroll';
+      wrap.append(table);
+      box.replaceChildren(wrap);
+    } catch (e) { fail(box, 'Không tải được', e); }
+  });
+}
+$('mine').onclick = () => list($('mine'), $('mine-out'), '/me/attendance', employeeHeaders);
+$('all').onclick = () => list($('all'), $('all-out'), '/admin/attendance', adminHeaders);
+
+function open(name) {
+  for (const n of ['check', 'admin']) {
+    $('page-' + n).hidden = n !== name;
+    $('tab-' + n).setAttribute('aria-selected', n === name);
+  }
+  if (name !== 'check') stopCamera();
+}
+$('tab-check').onclick = () => open('check');
+$('tab-admin').onclick = () => open('admin');
+$('who').onchange = () => { whoChanged(); $('mine-out').replaceChildren(); $('check-msg').replaceChildren(); };
+$('key').value = sessionStorage.getItem('key') || '';
+$('key').oninput = () => sessionStorage.setItem('key', $('key').value);
+drawStaff();
+if (!staff.length) open('admin');
+</script>
+</body>
+</html>

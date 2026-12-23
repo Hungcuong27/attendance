@@ -1,0 +1,14 @@
+# Chạy thử trên server, cổng 8100:
+#   docker compose -f compose.yaml -f compose.trial.yaml up -d --build
+# KHÔNG dùng khi chạy thật: bán kính 20.000 km nghĩa là chấm công ở đâu cũng được.
+services:
+  app:
+    restart: unless-stopped
+    ports: !override
+      - "8100:8000"
+    environment:
+      WORKPLACE_LATITUDE: "21.0285"
+      WORKPLACE_LONGITUDE: "105.8542"
+      WORKPLACE_RADIUS_M: "20100000"
+  db:
+    restart: unless-stopped
