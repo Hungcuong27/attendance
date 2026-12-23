@@ -10,11 +10,19 @@ from sqlalchemy.pool import StaticPool
 from attendance.adapters import tables
 from attendance.adapters.db import get_session
 from attendance.api.dependencies import get_analyzer
+from attendance.config import get_settings
 from attendance.main import create_app
 from attendance.services.ports import EnrollmentPhoto, Probe
 
 ADMIN = {"X-Admin-Key": "test-admin-key-0123456789"}
-FACES = {b"an": np.array([1, 0], "f4"), b"binh": np.array([0, 1], "f4")}
+FACES = {
+    b"an": np.array([1, 0], "f4"),
+    b"binh": np.array([0, 1], "f4"),
+    # Same person as "an" with a new look: 0.6 to the enrolment photos, enough to learn.
+    b"an-new-look": np.array([0.6, 0.8], "f4"),
+    # 0.28 to the enrolment photos (rejected), but 0.94 to "an-new-look".
+    b"an-changed-more": np.array([0.28, 0.96], "f4"),
+}
 HERE = {"latitude": 21.0285, "longitude": 105.8542, "accuracy_m": 10}
 ALL_TIME = {"start": "2000-01-01T00:00:00Z", "end": "2100-01-01T00:00:00Z"}
 
@@ -130,3 +138,36 @@ def test_credentials_and_conflicts(client):
     assert bad.status_code == 401
     assert check_in(client, {"Authorization": "Bearer nope"}).status_code == 401
     assert enroll(client, 999).status_code == 404
+
+
+def test_learning_is_observed_but_never_changes_the_decision(client, monkeypatch):
+    monkeypatch.setenv("DUPLICATE_MINUTES", "0")
+    monkeypatch.setenv("LEARNING_MIN_LIVENESS", "0.9")
+    get_settings.cache_clear()
+    employee_id, auth = add(client)
+    enroll(client, employee_id)
+
+    def report():
+        return client.get("/admin/learning", params=ALL_TIME, headers=ADMIN).json()
+
+    assert check_in(client, auth, b"an").status_code == 200
+    assert check_in(client, auth, b"an-new-look").status_code == 200
+    # The learned vector would accept this one; observation mode must still reject it.
+    assert check_in(client, auth, b"an-changed-more").json()["code"] == "face_mismatch"
+    body = report()
+    assert body["counts"] == {"too_similar": 1, "learn": 1, "rejected": 1}
+    assert [round(o["learned_score"], 2) for o in body["newly_accepted"]] == [0.94]
+
+    url = f"/admin/employees/{employee_id}/learned"
+    assert client.delete(url, headers=ADMIN).status_code == 204
+    assert check_in(client, auth, b"an-changed-more").json()["code"] == "face_mismatch"
+    assert len(report()["newly_accepted"]) == 1  # no learned vector left to accept it
+
+
+def test_learning_can_be_turned_off(client, monkeypatch):
+    monkeypatch.setenv("LEARNING_MODE", "off")
+    get_settings.cache_clear()
+    employee_id, auth = add(client)
+    enroll(client, employee_id)
+    assert check_in(client, auth).status_code == 200
+    assert client.get("/admin/learning", params=ALL_TIME, headers=ADMIN).json()["counts"] == {}

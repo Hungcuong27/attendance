@@ -5,15 +5,25 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from attendance.adapters.tables import CheckInRow, EmployeeRow, FaceTemplateRow
+from attendance.adapters.tables import (
+    CheckInRow,
+    EmployeeRow,
+    FaceTemplateRow,
+    LearnedTemplateRow,
+    LearningObservationRow,
+)
 from attendance.domain.errors import EmployeeExistsError, EmployeeNotFoundError
+from attendance.domain.learning import LearningOutcome
 from attendance.domain.rules import Templates
-from attendance.services.ports import CheckIn, Employee
+from attendance.services.ports import CheckIn, Employee, Observation
+
+
+def _utc(at: datetime) -> datetime:
+    return at if at.tzinfo else at.replace(tzinfo=UTC)  # SQLite drops the time zone
 
 
 def _to_check_in(row: CheckInRow, code: str) -> CheckIn:
-    at = row.occurred_at if row.occurred_at.tzinfo else row.occurred_at.replace(tzinfo=UTC)
-    return CheckIn(row.id, code, at, row.score, row.liveness)
+    return CheckIn(row.id, code, _utc(row.occurred_at), row.score, row.liveness)
 
 
 class SqlRepository:
@@ -62,6 +72,78 @@ class SqlRepository:
     def delete_templates(self, employee_id: int) -> None:
         self._row(employee_id).consent_at = None
         self._db.execute(delete(FaceTemplateRow).where(FaceTemplateRow.employee_id == employee_id))
+        self.delete_learned(employee_id)
+
+    def get_learned(self, employee_id: int, model: str) -> np.ndarray:
+        rows = self._db.scalars(
+            select(LearnedTemplateRow.vector).where(
+                LearnedTemplateRow.employee_id == employee_id, LearnedTemplateRow.model == model
+            )
+        ).all()
+        return np.array([np.frombuffer(r, "<f4") for r in rows])
+
+    def add_learned(
+        self, employee_id: int, model: str, vector: np.ndarray, learned_at: datetime
+    ) -> None:
+        self._db.add(
+            LearnedTemplateRow(
+                employee_id=employee_id,
+                model=model,
+                vector=vector.astype("<f4").tobytes(),
+                learned_at=learned_at,
+            )
+        )
+
+    def delete_learned(self, employee_id: int) -> None:
+        self._row(employee_id)
+        self._db.execute(
+            delete(LearnedTemplateRow).where(LearnedTemplateRow.employee_id == employee_id)
+        )
+
+    def add_observation(
+        self,
+        employee_id: int,
+        occurred_at: datetime,
+        outcome: LearningOutcome,
+        anchor_score: float,
+        learned_score: float | None,
+        would_accept: bool,
+    ) -> None:
+        self._db.add(
+            LearningObservationRow(
+                employee_id=employee_id,
+                occurred_at=occurred_at,
+                outcome=outcome.value,
+                anchor_score=anchor_score,
+                learned_score=learned_score,
+                would_accept=would_accept,
+            )
+        )
+
+    def list_observations(self, start: datetime, end: datetime) -> list[Observation]:
+        rows = self._db.execute(
+            select(LearningObservationRow, EmployeeRow.code)
+            .join(EmployeeRow)
+            .where(
+                LearningObservationRow.occurred_at >= start,
+                LearningObservationRow.occurred_at < end,
+            )
+            .order_by(LearningObservationRow.occurred_at)
+        )
+        return [
+            Observation(
+                code,
+                _utc(r.occurred_at),
+                LearningOutcome(r.outcome),
+                r.anchor_score,
+                r.learned_score,
+                r.would_accept,
+            )
+            for r, code in rows
+        ]
+
+    def commit(self) -> None:
+        self._db.commit()
 
     def get_templates(self, employee_id: int, model: str) -> Templates | None:
         rows = self._db.scalars(

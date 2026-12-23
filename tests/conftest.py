@@ -18,6 +18,11 @@ def test_settings(monkeypatch: pytest.MonkeyPatch):
         "MATCH_THRESHOLD": "0.3",
         "MATCH_THRESHOLD_MASKED": "0.4",
         "LIVENESS_THRESHOLD": "0.5",
+        "LEARNING_MODE": "observe",
+        "LEARNING_MIN_SCORE": "0.5",
+        "LEARNING_MIN_LIVENESS": "0.9",
+        "LEARNING_MAX_SIMILARITY": "0.8",
+        "LEARNING_MAX_TEMPLATES": "10",
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)

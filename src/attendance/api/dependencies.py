@@ -11,6 +11,7 @@ from attendance.adapters.db import get_session
 from attendance.adapters.face_analyzer import OnnxFaceAnalyzer
 from attendance.adapters.repository import SqlRepository
 from attendance.config import get_settings
+from attendance.domain.learning import LearningPolicy
 from attendance.domain.rules import Policy
 from attendance.services.enrollment import hash_token
 from attendance.services.ports import Employee, FaceAnalyzer
@@ -46,9 +47,22 @@ def get_policy() -> Policy:
     )
 
 
+def get_learning_policy() -> LearningPolicy | None:
+    s = get_settings()
+    if s.learning_mode == "off":
+        return None
+    return LearningPolicy(
+        min_score=s.learning_min_score,
+        min_liveness=s.learning_min_liveness,
+        max_similarity=s.learning_max_similarity,
+        max_templates=s.learning_max_templates,
+    )
+
+
 RepositoryDep = Annotated[SqlRepository, Depends(get_repository)]
 AnalyzerDep = Annotated[FaceAnalyzer, Depends(get_analyzer)]
 PolicyDep = Annotated[Policy, Depends(get_policy)]
+LearningDep = Annotated[LearningPolicy | None, Depends(get_learning_policy)]
 
 
 def require_admin(key: Annotated[str, Depends(APIKeyHeader(name="X-Admin-Key"))]) -> None:

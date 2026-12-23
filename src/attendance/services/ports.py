@@ -6,6 +6,7 @@ from typing import Protocol
 
 import numpy as np
 
+from attendance.domain.learning import LearningOutcome
 from attendance.domain.rules import Templates
 
 
@@ -35,6 +36,18 @@ class Probe:
 class EnrollmentPhoto:
     plain: np.ndarray
     masked: np.ndarray
+
+
+@dataclass(frozen=True)
+class Observation:
+    """What template learning would have done with one check-in attempt."""
+
+    employee_code: str
+    occurred_at: datetime
+    outcome: LearningOutcome
+    anchor_score: float
+    learned_score: float | None
+    would_accept: bool  # with the learned vectors in use
 
 
 class FaceAnalyzer(Protocol):
@@ -71,6 +84,28 @@ class Repository(Protocol):
         score: float,
         liveness: float,
     ) -> CheckIn: ...
+
+    def get_learned(self, employee_id: int, model: str) -> np.ndarray: ...
+
+    def add_learned(
+        self, employee_id: int, model: str, vector: np.ndarray, learned_at: datetime
+    ) -> None: ...
+
+    def delete_learned(self, employee_id: int) -> None: ...
+
+    def add_observation(
+        self,
+        employee_id: int,
+        occurred_at: datetime,
+        outcome: LearningOutcome,
+        anchor_score: float,
+        learned_score: float | None,
+        would_accept: bool,
+    ) -> None: ...
+
+    def list_observations(self, start: datetime, end: datetime) -> list[Observation]: ...
+
+    def commit(self) -> None: ...
 
     def list_check_ins(
         self, start: datetime, end: datetime, employee_id: int | None = None

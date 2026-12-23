@@ -8,6 +8,7 @@ from pydantic import AwareDatetime
 from attendance.api.dependencies import (
     AnalyzerDep,
     EmployeeDep,
+    LearningDep,
     PolicyDep,
     RepositoryDep,
     read_photo,
@@ -29,6 +30,7 @@ def create(
     longitude: Annotated[float, Form(ge=-180, le=180)],
     accuracy_m: Annotated[float, Form(ge=0, allow_inf_nan=False)],
     policy: PolicyDep,
+    learning: LearningDep,
     analyzer: AnalyzerDep,
     repository: RepositoryDep,
 ) -> CheckInOut:
@@ -39,6 +41,7 @@ def create(
             Location(latitude, longitude, accuracy_m),
             datetime.now(UTC),
             policy=policy,
+            learning=learning,
             analyzer=analyzer,
             repository=repository,
         )

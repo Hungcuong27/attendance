@@ -122,6 +122,15 @@ summary{cursor:pointer;margin-top:12px;color:var(--dim)}
     <button type="button" class="plain" id="all">Xem danh sách</button>
     <div id="all-out" aria-live="polite"></div>
   </section>
+  <section class="card">
+    <h2>Tự học hôm nay (đang quan sát)</h2>
+    <p class="hint">Chỉ ghi lại những gì hệ thống sẽ học. Kết quả chấm công không thay đổi.</p>
+    <div class="row">
+      <button type="button" class="plain" id="learning">Xem báo cáo</button>
+      <button type="button" class="plain" id="unlearn">Xóa mẫu tự học của nhân viên đang chọn</button>
+    </div>
+    <div id="learning-out" aria-live="polite"></div>
+  </section>
 </div>
 </main>
 <script>
@@ -337,33 +346,74 @@ $('forget').onclick = () => {
   });
 };
 
+function today() {
+  const start = new Date(), end = new Date();
+  start.setHours(0, 0, 0, 0);
+  end.setHours(24, 0, 0, 0);
+  return new URLSearchParams({start: start.toISOString(), end: end.toISOString()});
+}
+function makeTable(titles, rows) {
+  const table = document.createElement('table'), head = table.createTHead().insertRow();
+  for (const text of titles) {
+    const th = document.createElement('th');
+    th.textContent = text;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const cells of rows) {
+    const row = body.insertRow();
+    for (const text of cells) row.insertCell().textContent = text;
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'scroll';
+  wrap.append(table);
+  return wrap;
+}
 async function list(button, box, path, headers) {
   await busy(button, box, 'Đang tải...', async () => {
     try {
-      const start = new Date(), end = new Date();
-      start.setHours(0, 0, 0, 0);
-      end.setHours(24, 0, 0, 0);
-      const query = new URLSearchParams({start: start.toISOString(), end: end.toISOString()});
-      const rows = await call(`${path}?${query}`, {headers: headers()});
+      const rows = await call(`${path}?${today()}`, {headers: headers()});
       if (!rows.length) return show(box, 'wait', 'Hôm nay chưa có lần chấm nào');
-      const table = document.createElement('table'), head = table.createTHead().insertRow();
-      for (const text of ['Giờ', 'Mã nhân viên', 'Điểm khớp']) {
-        const th = document.createElement('th');
-        th.textContent = text;
-        head.append(th);
-      }
-      const body = table.createTBody();
-      for (const r of rows.reverse()) {
-        const row = body.insertRow();
-        for (const text of [clock(r.occurred_at), r.employee_code, r.score.toFixed(2)]) row.insertCell().textContent = text;
-      }
-      const wrap = document.createElement('div');
-      wrap.className = 'scroll';
-      wrap.append(table);
-      box.replaceChildren(wrap);
+      box.replaceChildren(makeTable(['Giờ', 'Mã nhân viên', 'Điểm khớp'],
+        rows.reverse().map(r => [clock(r.occurred_at), r.employee_code, r.score.toFixed(2)])));
     } catch (e) { fail(box, 'Không tải được', e); }
   });
 }
+
+const OUTCOMES = {learn: 'Sẽ học thêm', too_similar: 'Đã có mẫu tương tự', low_score: 'Điểm chưa đủ cao để học',
+  low_liveness: 'Chưa đủ chắc là ảnh chụp trực tiếp', full: 'Đã đủ số mẫu', rejected: 'Bị từ chối vì không khớp mặt'};
+$('learning').onclick = () => busy($('learning'), $('learning-out'), 'Đang tải...', async () => {
+  const box = $('learning-out');
+  try {
+    const r = await call(`/admin/learning?${today()}`, {headers: adminHeaders()});
+    const counts = Object.entries(r.counts);
+    if (!counts.length) return show(box, 'wait', 'Hôm nay chưa có dữ liệu');
+    const parts = [makeTable(['Kết quả', 'Số lần'], counts.map(([k, n]) => [OUTCOMES[k] || k, n]))];
+    const score = v => v === null ? '-' : v.toFixed(2);
+    const section = (title, rows) => {
+      const h = document.createElement('h2');
+      h.textContent = title;
+      h.style.marginTop = '18px';
+      parts.push(h, makeTable(['Giờ', 'Mã nhân viên', 'Điểm ảnh gốc', 'Điểm mẫu tự học'],
+        rows.map(o => [clock(o.occurred_at), o.employee_code, score(o.anchor_score), score(o.learned_score)])));
+    };
+    if (r.learned.length) section('Các lần sẽ học', r.learned);
+    if (r.newly_accepted.length) section('Bị từ chối, nhưng sẽ được nhận nếu bật tự học', r.newly_accepted);
+    box.replaceChildren(...parts);
+  } catch (e) { fail(box, 'Không tải được', e); }
+});
+$('unlearn').onclick = () => {
+  const box = $('learning-out');
+  let person;
+  try { person = target(); } catch (e) { return fail(box, 'Chưa xóa được', e); }
+  if (!confirm(`Xóa các mẫu tự học của ${person.code}? Ảnh đăng ký gốc vẫn giữ nguyên.`)) return;
+  busy($('unlearn'), box, 'Đang xóa...', async () => {
+    try {
+      await call(`/admin/employees/${person.id}/learned`, {method: 'DELETE', headers: adminHeaders()});
+      show(box, 'ok', `Đã xóa mẫu tự học của ${person.code}`);
+    } catch (e) { fail(box, 'Chưa xóa được', e); }
+  });
+};
 $('mine').onclick = () => list($('mine'), $('mine-out'), '/me/attendance', employeeHeaders);
 $('all').onclick = () => list($('all'), $('all-out'), '/admin/attendance', adminHeaders);
 

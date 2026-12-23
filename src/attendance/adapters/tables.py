@@ -28,6 +28,32 @@ class FaceTemplateRow(Base):
     masked: Mapped[bytes] = mapped_column(LargeBinary)
 
 
+class LearnedTemplateRow(Base):
+    """Vectors taken from successful check-ins. Observed only, not used for matching."""
+
+    __tablename__ = "learned_templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE"), index=True
+    )
+    model: Mapped[str] = mapped_column(String(100))
+    vector: Mapped[bytes] = mapped_column(LargeBinary)
+    learned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LearningObservationRow(Base):
+    __tablename__ = "learning_observations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    outcome: Mapped[str] = mapped_column(String(20))
+    anchor_score: Mapped[float]
+    learned_score: Mapped[float | None]
+    would_accept: Mapped[bool]
+
+
 class CheckInRow(Base):
     __tablename__ = "check_ins"
     __table_args__ = (Index("ix_check_ins_employee_time", "employee_id", "occurred_at"),)

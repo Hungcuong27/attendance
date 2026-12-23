@@ -21,6 +21,7 @@ Công ty có khoảng 1.000 nhân viên, cần chấm công bằng khuôn mặt 
 | FR-3 | Chấm công bằng ảnh và GPS | Áp dụng đủ BR-1 đến BR-4; bị từ chối thì không ghi công | Cao |
 | FR-4 | Xem lịch sử | Nhân viên chỉ thấy của mình; quản trị thấy tất cả | Cao |
 | FR-5 | Xóa khuôn mặt | Sau khi xóa không chấm công được nữa | Cao |
+| FR-6 | Quan sát việc tự bổ sung mẫu | Ghi lại mẫu sẽ học và các ca sẽ đổi kết quả; kết quả chấm công không đổi | Trung bình |
 
 ## Quy tắc nghiệp vụ
 
@@ -30,6 +31,7 @@ Công ty có khoảng 1.000 nhân viên, cần chấm công bằng khuôn mặt 
 - **BR-4:** Hai lần chấm cách nhau dưới 5 phút tính là một, trả về lần đầu. Đúng 5 phút thì tính lần mới.
 - **BR-5:** Khi đăng ký, mỗi ảnh phải khớp ít nhất một ảnh khác trong cùng bộ.
 - **BR-6:** Giờ chấm công là giờ máy chủ, không dùng giờ điện thoại.
+- **BR-7:** Một lần chấm thành công sẽ được học khi đạt cả bốn điều kiện: điểm với ảnh đăng ký gốc từ 0,5; điểm ảnh thật từ 0,9; không giống mẫu nào đã có quá 0,8; chưa đủ 10 mẫu tự học. Mẫu tự học không bao giờ dùng để xét mẫu tiếp theo có được học hay không.
 
 ## Yêu cầu phi chức năng
 

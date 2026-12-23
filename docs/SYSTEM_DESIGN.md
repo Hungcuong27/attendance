@@ -21,6 +21,7 @@ flowchart LR
 | Chấm công | Ghép các quy tắc và ghi công | `services/check_in.py` | FR-3, BR-6 |
 | Phân tích ảnh | Tìm mặt, tạo vector, kiểm tra ảnh thật | `adapters/face_analyzer.py`, `adapters/face_models.py` | FR-2, FR-3 |
 | Khẩu trang giả lập | Tạo mẫu khẩu trang từ ảnh đăng ký | `adapters/occlusion.py` | FR-2 |
+| Quan sát tự học | Quyết định sẽ học gì, ghi lại ảnh hưởng | `domain/learning.py`, `services/learning.py` | FR-6, BR-7 |
 | Lưu trữ | Nhân viên, mẫu, lịch sử | `adapters/repository.py` | FR-1 đến FR-5 |
 | Đo model | So sánh model, chọn ngưỡng | `evaluation/benchmark.py` | BR-3 |
 
@@ -71,6 +72,8 @@ erDiagram
     float liveness }
 ```
 
+Hai bảng phục vụ quan sát tự học: `learned_templates` (vector sẽ học) và `learning_observations` (kết quả từng lần, kể cả lần bị từ chối vì không khớp mặt). Đăng ký lại hoặc xóa khuôn mặt thì vector tự học cũng bị xóa.
+
 Mỗi mẫu ghi tên model đã tạo ra nó. Đổi model thì mẫu cũ không được dùng, nhân viên phải đăng ký lại.
 
 ## Giao diện
@@ -81,6 +84,8 @@ Mỗi mẫu ghi tên model đã tạo ra nó. Đổi model thì mẫu cũ không
 | `PUT /admin/employees/{id}/faces` | `X-Admin-Key` | Đăng ký hoặc thay ảnh (`photos`, `consent`) |
 | `DELETE /admin/employees/{id}/faces` | `X-Admin-Key` | Xóa dữ liệu khuôn mặt |
 | `GET /admin/attendance?start&end` | `X-Admin-Key` | Báo cáo |
+| `GET /admin/learning?start&end` | `X-Admin-Key` | Báo cáo quan sát tự học |
+| `DELETE /admin/employees/{id}/learned` | `X-Admin-Key` | Xóa mẫu tự học, giữ ảnh đăng ký gốc |
 | `POST /me/attendance` | Bearer token | Chấm công (`photo`, `latitude`, `longitude`, `accuracy_m`) |
 | `GET /me/attendance?start&end` | Bearer token | Lịch sử cá nhân |
 
